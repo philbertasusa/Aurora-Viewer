@@ -156,16 +156,20 @@ pub enum FileFormat {
     Png,
     Jpeg,
     Bmp,
+    WebP
+
 }
 
 impl FileFormat {
-    pub const ALL: [FileFormat; 3] = [FileFormat::Png, FileFormat::Jpeg, FileFormat::Bmp];
+    pub const ALL: [FileFormat; 4] = [FileFormat::Png, FileFormat::Jpeg, FileFormat::Bmp,FileFormat::WebP];
 
     pub fn extension(self) -> &'static str {
         match self {
             FileFormat::Png => "png",
             FileFormat::Jpeg => "jpg",
             FileFormat::Bmp => "bmp",
+            FileFormat::WebP => "webp",
+
         }
     }
 
@@ -174,6 +178,8 @@ impl FileFormat {
             FileFormat::Png => "PNG",
             FileFormat::Jpeg => "JPEG",
             FileFormat::Bmp => "BMP",
+            FileFormat::WebP => "Web P Lossless"
+
         }
     }
 
@@ -184,6 +190,7 @@ impl FileFormat {
             "png" => Some(FileFormat::Png),
             "jpg" | "jpeg" => Some(FileFormat::Jpeg),
             "bmp" => Some(FileFormat::Bmp),
+            "webp" => Some(FileFormat::WebP),
             _ => None,
         }
     }

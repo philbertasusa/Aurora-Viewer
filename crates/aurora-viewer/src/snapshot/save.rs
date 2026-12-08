@@ -183,6 +183,13 @@ pub fn encode(
             set(progress, 0.98);
             r.map_err(|e| e.to_string())
         }
+        FileFormat::WebP => {
+            let enc = image::codecs::webp::WebPEncoder::new_lossless(&mut *out);
+            let r = image::ImageEncoder::write_image(enc, rgb, width, height, image::ExtendedColorType::Rgb8);
+            set(progress, 0.98);
+            r.map_err(|e| e.to_string())
+        }
+
     }
 }
 

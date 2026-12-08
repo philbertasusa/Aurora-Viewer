@@ -173,6 +173,17 @@ impl FileFormat {
         }
     }
 
+    pub fn alpha_support(self)-> bool {
+        match self {
+            FileFormat::Png => true,
+            FileFormat::Jpeg => false,
+            FileFormat::Bmp => false,
+            FileFormat::WebP => true,
+
+
+        }    
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             FileFormat::Png => "PNG",

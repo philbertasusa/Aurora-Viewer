@@ -2034,6 +2034,11 @@ fn apply_test_overrides(settings: &mut Settings) {
     if let Ok(v) = std::env::var("AURORA_SSR") {
         settings.ssr = v != "0";
     }
+    // a view from under the ground (the soles of an avatar, the underside
+    // of what stands on the land) needs the camera's limits lifted
+    if let Ok(v) = std::env::var("AURORA_CAMERA_LIMITS") {
+        settings.camera.disable_constraints = v == "0";
+    }
     if let Ok(v) = std::env::var("AURORA_NORMAL_PRECISION") {
         match v.as_str() {
             "auto" => settings.normal_precision = crate::settings::NORMAL_PRECISION_AUTO,
@@ -5028,6 +5033,10 @@ impl App {
                 Err(_) => {}
             },
             NetEvent::LoggedIn(l) => {
+                // a new session starts at the default angle: a relog with the
+                // camera zoomed sends its angle again (LLViewerCamera::setView
+                // sends each change, the login's setDefaultFOV included)
+                self.sent_fov = crate::camera::DEFAULT_FOV;
                 if !self.demo
                     && let Some(account) = self.legacy_lists_account()
                 {
@@ -16344,6 +16353,8 @@ impl App {
                 // the loss it is, as after a recovery from a loss; another
                 // failure (no window, no adapter) is not a loss
                 if aurora_render::loss_details().is_some() {
+                    // this loss never reaches gpu_stall_frame: its state is noted here
+                    self.note_state_at_loss(Instant::now());
                     crate::crash::gpu_lost();
                 }
                 self.close_while_gpu_stalled(event_loop);
@@ -22642,8 +22653,14 @@ impl App {
                 self.wearable_window(&ctx, &p);
                 self.ao_window(&ctx, &p);
                 t = self.ui_parts.lap(Part::UiInventory, t);
-                let mut facts = self.context_facts();
                 let had_menu = self.context_menu.is_some();
+                // nothing left to act on once its object left the world
+                // (`ContextMenu::object_gone`: deleted, taken, returned…)
+                if self.context_menu.as_ref().is_some_and(|m| m.object_gone(&self.world)) {
+                    self.context_menu = None;
+                    ui::menu::hide_menus(&ctx);
+                }
+                let mut facts = self.context_facts();
                 // Capture-only style override; leave the saved preference intact.
                 let use_pie = if self.demo {
                     match std::env::var("AURORA_DEMO_PIE").as_deref() {
@@ -26069,6 +26086,7 @@ impl ApplicationHandler for App {
             if let Some((eye, target)) = crate::demo::reflect_edge::view()
                 .or_else(crate::demo::thin_shadows::view)
                 .or_else(crate::demo::lamp_walk::view)
+                .or_else(crate::demo::skirt::view)
                 && std::env::var_os("AURORA_DEMO_CAM").is_none()
             {
                 self.camera.set_view(eye, target, &mut self.world.agent, &self.settings.camera);
@@ -27644,6 +27662,11 @@ impl ApplicationHandler for App {
                 "staging pools left to the process: {} of the renderer, {replaced} of renderers a GPU recovery replaced",
                 usize::from(current)
             );
+        }
+        // Before the renderer goes, which takes the viewer's own reference
+        // to the device with it.
+        if let Some(gfx) = &mut self.gfx {
+            gfx.renderer.leak_device_at_exit();
         }
         self.gfx = None;
         #[cfg(target_os = "linux")]
